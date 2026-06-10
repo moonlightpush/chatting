@@ -1,8 +1,31 @@
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { useAuthStore } from "./stores/authStore";
+import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage";
+import ConversationsPage from "./pages/ConversationsPage";
+import ChatPage from "./pages/ChatPage";
+import RoomChatPage from "./pages/RoomChatPage";
+import FriendsPage from "./pages/FriendsPage";
+import ProfilePage from "./pages/ProfilePage";
+
+function PrivateRoute({ children }: { children: React.ReactNode }) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  return isAuthenticated ? <>{children}</> : <Navigate to="/login" />;
+}
+
 function App() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
-      <h1 className="text-3xl font-bold text-gray-800">ChatX</h1>
-    </div>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/" element={<PrivateRoute><ConversationsPage /></PrivateRoute>} />
+        <Route path="/chat/:userId" element={<PrivateRoute><ChatPage /></PrivateRoute>} />
+        <Route path="/room/:roomId" element={<PrivateRoute><RoomChatPage /></PrivateRoute>} />
+        <Route path="/friends" element={<PrivateRoute><FriendsPage /></PrivateRoute>} />
+        <Route path="/profile" element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 
