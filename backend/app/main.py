@@ -13,8 +13,10 @@ app.add_middleware(
 
 
 from app.modules.auth.router import router as auth_router
+from app.modules.friend.router import router as friend_router
 
 app.include_router(auth_router)
+app.include_router(friend_router)
 
 
 @app.get("/api/health")
