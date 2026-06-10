@@ -7,7 +7,7 @@ import { getUserRooms } from "../services/rooms";
 import type { Room } from "../types";
 
 export default function ConversationsPage() {
-  const { user, fetchUser, logout } = useAuthStore();
+  const { fetchUser, logout } = useAuthStore();
   const { conversations, fetchConversations } = useChatStore();
   const { connect, setOnMessage } = useWsStore();
   const [rooms, setRooms] = useState<Room[]>([]);
