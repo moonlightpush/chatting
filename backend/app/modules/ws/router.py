@@ -1,0 +1,144 @@
+import uuid
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends
+from jose import JWTError, jwt
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
+from app.database import get_db, async_session
+from app.models.message import Message, MessageType, MessageStatus
+from app.modules.ws.manager import manager
+
+router = APIRouter()
+
+
+async def get_user_id_from_ws(websocket: WebSocket) -> str | None:
+    token = websocket.query_params.get("token")
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, settings.jwt_secret_key, algorithms=["HS256"])
+        return payload.get("sub")
+    except JWTError:
+        return None
+
+
+@router.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    user_id = await get_user_id_from_ws(websocket)
+    if not user_id:
+        await websocket.close(code=4001, reason="Unauthorized")
+        return
+
+    await manager.connect(user_id, websocket)
+
+    try:
+        while True:
+            data = await websocket.receive_json()
+            msg_type = data.get("type")
+
+            if msg_type == "private_msg":
+                await handle_private_message(user_id, data)
+            elif msg_type == "room_msg":
+                await handle_room_message(user_id, data)
+            elif msg_type == "typing":
+                to_user = data.get("to")
+                if to_user:
+                    await manager.send_to_user(to_user, {
+                        "type": "typing",
+                        "from": user_id,
+                    })
+    except WebSocketDisconnect:
+        await manager.disconnect(user_id)
+
+
+async def handle_private_message(sender_id: str, data: dict):
+    to_user_id = data.get("to")
+    content = data.get("content", {})
+    msg_text = content.get("text", "")
+    msg_type = content.get("type", "text")
+
+    # Store message
+    async with async_session() as db:
+        message = Message(
+            id=uuid.uuid4(),
+            sender_id=uuid.UUID(sender_id),
+            receiver_id=uuid.UUID(to_user_id),
+            type=MessageType(msg_type),
+            content=msg_text,
+            status=MessageStatus.sent,
+        )
+        db.add(message)
+        await db.commit()
+        await db.refresh(message)
+
+    # Send to recipient
+    await manager.send_to_user(to_user_id, {
+        "type": "new_message",
+        "message": {
+            "id": str(message.id),
+            "sender_id": sender_id,
+            "receiver_id": to_user_id,
+            "type": msg_type,
+            "content": msg_text,
+            "created_at": message.created_at.isoformat(),
+        },
+    })
+
+    # Send confirmation to sender
+    await manager.send_to_user(sender_id, {
+        "type": "message_sent",
+        "message": {
+            "id": str(message.id),
+            "sender_id": sender_id,
+            "receiver_id": to_user_id,
+            "type": msg_type,
+            "content": msg_text,
+            "created_at": message.created_at.isoformat(),
+        },
+    })
+
+
+async def handle_room_message(sender_id: str, data: dict):
+    room_id = data.get("room_id")
+    content = data.get("content", {})
+    msg_text = content.get("text", "")
+    msg_type = content.get("type", "text")
+
+    # Store message
+    async with async_session() as db:
+        from app.models.room import RoomMember
+        from sqlalchemy import select
+
+        message = Message(
+            id=uuid.uuid4(),
+            sender_id=uuid.UUID(sender_id),
+            room_id=uuid.UUID(room_id),
+            type=MessageType(msg_type),
+            content=msg_text,
+            status=MessageStatus.sent,
+        )
+        db.add(message)
+        await db.commit()
+        await db.refresh(message)
+
+        # Get room members
+        result = await db.execute(
+            select(RoomMember.user_id).where(RoomMember.room_id == uuid.UUID(room_id))
+        )
+        member_ids = [str(row[0]) for row in result.all()]
+
+    # Broadcast to all room members
+    msg_data = {
+        "type": "new_message",
+        "message": {
+            "id": str(message.id),
+            "sender_id": sender_id,
+            "room_id": room_id,
+            "type": msg_type,
+            "content": msg_text,
+            "created_at": message.created_at.isoformat(),
+        },
+    }
+    for member_id in member_ids:
+        await manager.send_to_user(member_id, msg_data)
