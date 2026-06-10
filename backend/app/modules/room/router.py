@@ -1,0 +1,121 @@
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import get_db
+from app.dependencies import get_current_user_id
+from app.schemas.room import RoomCreateRequest, RoomResponse, RoomMemberResponse, RoomUpdateRequest
+from app.schemas.message import MessageResponse
+from app.modules.room.service import (
+    create_room,
+    get_user_rooms,
+    search_rooms,
+    join_room,
+    leave_room,
+    get_room_members,
+    get_room_messages,
+    update_room,
+    remove_member,
+)
+
+router = APIRouter(prefix="/api/rooms", tags=["rooms"])
+
+
+@router.post("", response_model=RoomResponse, status_code=status.HTTP_201_CREATED)
+async def create(
+    req: RoomCreateRequest,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    room = await create_room(db, user_id, req.name, req.description)
+    return room
+
+
+@router.get("", response_model=list[RoomResponse])
+async def list_rooms(
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    return await get_user_rooms(db, user_id)
+
+
+@router.get("/search", response_model=list[RoomResponse])
+async def search(
+    q: str = Query(min_length=1),
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    return await search_rooms(db, q)
+
+
+@router.post("/{room_id}/join", status_code=status.HTTP_200_OK)
+async def join(
+    room_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        await join_room(db, room_id, user_id)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    return {"detail": "Joined"}
+
+
+@router.post("/{room_id}/leave", status_code=status.HTTP_200_OK)
+async def leave(
+    room_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        await leave_room(db, room_id, user_id)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    return {"detail": "Left"}
+
+
+@router.get("/{room_id}/members", response_model=list[RoomMemberResponse])
+async def members(
+    room_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    return await get_room_members(db, room_id)
+
+
+@router.get("/{room_id}/messages", response_model=list[MessageResponse])
+async def messages(
+    room_id: str,
+    limit: int = Query(default=50, le=100),
+    offset: int = Query(default=0, ge=0),
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    return await get_room_messages(db, room_id, limit, offset)
+
+
+@router.put("/{room_id}", response_model=RoomResponse)
+async def update(
+    room_id: str,
+    req: RoomUpdateRequest,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        room = await update_room(db, room_id, user_id, req.name, req.description)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+    return room
+
+
+@router.delete("/{room_id}/members/{target_user_id}", status_code=status.HTTP_200_OK)
+async def kick_member(
+    room_id: str,
+    target_user_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        await remove_member(db, room_id, target_user_id, user_id)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+    return {"detail": "Member removed"}
