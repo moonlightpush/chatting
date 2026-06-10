@@ -1,12 +1,13 @@
 import uuid
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from jose import JWTError, jwt
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 from app.config import settings
-from app.database import get_db, async_session
+from app.database import async_session
 from app.models.message import Message, MessageType, MessageStatus
+from app.models.friend import Friendship
 from app.modules.ws.manager import manager
 
 router = APIRouter()
@@ -23,6 +24,21 @@ async def get_user_id_from_ws(websocket: WebSocket) -> str | None:
         return None
 
 
+async def broadcast_status_to_friends(user_id: str, status: str):
+    async with async_session() as db:
+        result = await db.execute(
+            select(Friendship.friend_id).where(Friendship.user_id == uuid.UUID(user_id))
+        )
+        friend_ids = [str(row[0]) for row in result.all()]
+
+    for friend_id in friend_ids:
+        await manager.send_to_user(friend_id, {
+            "type": "status_change",
+            "user_id": user_id,
+            "status": status,
+        })
+
+
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     user_id = await get_user_id_from_ws(websocket)
@@ -31,6 +47,7 @@ async def websocket_endpoint(websocket: WebSocket):
         return
 
     await manager.connect(user_id, websocket)
+    await broadcast_status_to_friends(user_id, "online")
 
     try:
         while True:
@@ -50,6 +67,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     })
     except WebSocketDisconnect:
         await manager.disconnect(user_id)
+        await broadcast_status_to_friends(user_id, "offline")
 
 
 async def handle_private_message(sender_id: str, data: dict):
