@@ -7,7 +7,7 @@ dev:
 	@echo "✅ 数据库服务已启动"
 	@cd backend && uvicorn app.main:app --reload --port 8000 & echo $$! > ../.backend.pid
 	@sleep 2
-	@cd frontend && npm run dev & echo $$! > ../.frontend.pid
+	@cd frontend && npm run dev -- --host & echo $$! > ../.frontend.pid
 	@echo "✅ 全部启动完成"
 	@echo "   后端: http://localhost:8000"
 	@echo "   前端: http://localhost:5173"
