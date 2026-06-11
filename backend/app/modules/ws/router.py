@@ -160,3 +160,43 @@ async def handle_room_message(sender_id: str, data: dict):
     }
     for member_id in member_ids:
         await manager.send_to_user(member_id, msg_data)
+
+    # Check for bot @trigger
+    if msg_text.strip().startswith("@AI助手"):
+        question = msg_text.strip().removeprefix("@AI助手").strip()
+        if question:
+            from app.modules.bot.service import get_bot_context, save_bot_message, get_bot_reply
+
+            async with async_session() as bot_db:
+                context = await get_bot_context(bot_db, sender_id)
+                reply = await get_bot_reply(question, context)
+                await save_bot_message(bot_db, sender_id, "user", question, room_id)
+                await save_bot_message(bot_db, sender_id, "assistant", reply, room_id)
+
+                # Save bot message to messages table
+                bot_message = Message(
+                    id=uuid.uuid4(),
+                    sender_id=uuid.UUID("00000000-0000-0000-0000-000000000001"),
+                    room_id=uuid.UUID(room_id),
+                    type=MessageType.text,
+                    content=reply,
+                    status=MessageStatus.sent,
+                )
+                bot_db.add(bot_message)
+                await bot_db.commit()
+                await bot_db.refresh(bot_message)
+
+            # Broadcast bot reply
+            bot_msg_data = {
+                "type": "new_message",
+                "message": {
+                    "id": str(bot_message.id),
+                    "sender_id": "00000000-0000-0000-0000-000000000001",
+                    "room_id": room_id,
+                    "type": "text",
+                    "content": reply,
+                    "created_at": bot_message.created_at.isoformat(),
+                },
+            }
+            for member_id in member_ids:
+                await manager.send_to_user(member_id, bot_msg_data)
