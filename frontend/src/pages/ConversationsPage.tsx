@@ -4,30 +4,53 @@ import { useAuthStore } from "../stores/authStore";
 import { useChatStore } from "../stores/chatStore";
 import { useWsStore } from "../stores/wsStore";
 import { getUserRooms, createRoom } from "../services/rooms";
+import api from "../services/api";
 import type { Room } from "../types";
 
 export default function ConversationsPage() {
   const { fetchUser, logout } = useAuthStore();
-  const { conversations, fetchConversations } = useChatStore();
+  const { conversations, fetchConversations, unreadCount, incrementUnread, resetUnread } = useChatStore();
   const { connect, setOnMessage } = useWsStore();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [showCreateRoom, setShowCreateRoom] = useState(false);
   const [newRoomName, setNewRoomName] = useState("");
   const [newRoomDesc, setNewRoomDesc] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<{id: string; sender_id: string; content: string; created_at: string}[]>([]);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (Notification.permission === "default") {
+      Notification.requestPermission();
+    }
+  }, []);
 
   useEffect(() => {
     fetchUser();
     fetchConversations();
     getUserRooms().then(setRooms);
     connect();
+    resetUnread();
   }, []);
 
   useEffect(() => {
     setOnMessage((data) => {
-      if (data.type === "new_message") fetchConversations();
+      if (data.type === "new_message") {
+        fetchConversations();
+        incrementUnread();
+        // Browser notification
+        if (Notification.permission === "granted") {
+          new Notification("ChatX", { body: "你收到一条新消息" });
+        }
+      }
     });
   }, []);
+
+  const handleSearch = async () => {
+    if (!searchQuery.trim()) { setSearchResults([]); return; }
+    const res = await api.get("/chat/search", { params: { q: searchQuery } });
+    setSearchResults(res.data);
+  };
 
   const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +67,12 @@ export default function ConversationsPage() {
       {/* Header */}
       <header className="sticky top-0 z-10 bg-white/80 backdrop-blur-lg border-b border-surface-100">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
-          <h1 className="font-display text-xl font-bold text-surface-900">ChatX</h1>
+          <h1 className="font-display text-xl font-bold text-surface-900 flex items-center gap-2">
+            ChatX
+            {unreadCount > 0 && (
+              <span className="text-xs px-1.5 py-0.5 bg-red-500 text-white rounded-full font-sans">{unreadCount}</span>
+            )}
+          </h1>
           <nav className="flex items-center gap-1">
             <Link to="/bot" className="btn-ghost text-sm text-violet-600">AI</Link>
             <Link to="/friends" className="btn-ghost text-sm">好友</Link>
@@ -55,6 +83,35 @@ export default function ConversationsPage() {
       </header>
 
       <div className="max-w-2xl mx-auto p-4 space-y-6 animate-fade-in">
+        {/* Search */}
+        <div className="flex gap-2 mb-4">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => { setSearchQuery(e.target.value); if (!e.target.value) setSearchResults([]); }}
+            onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+            placeholder="搜索消息..."
+            className="flex-1 input-field"
+          />
+          {searchQuery && (
+            <button onClick={handleSearch} className="btn-primary text-sm shrink-0">搜索</button>
+          )}
+        </div>
+
+        {searchResults.length > 0 && (
+          <section className="mb-6 animate-scale-in">
+            <h3 className="text-xs font-semibold text-surface-300 uppercase tracking-wider mb-2 px-1">搜索结果</h3>
+            <div className="card divide-y divide-surface-100">
+              {searchResults.map((r) => (
+                <div key={r.id} className="p-3 text-sm">
+                  <p className="text-surface-800 truncate">{r.content}</p>
+                  <p className="text-xs text-surface-300 mt-1">{new Date(r.created_at).toLocaleString()}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Private conversations */}
         <section>
           <h2 className="text-xs font-semibold text-surface-300 uppercase tracking-wider mb-3 px-1">私聊</h2>

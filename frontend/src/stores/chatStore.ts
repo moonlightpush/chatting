@@ -5,14 +5,18 @@ import * as chatService from "../services/chat";
 interface ChatState {
   conversations: Conversation[];
   currentMessages: Message[];
+  unreadCount: number;
   fetchConversations: () => Promise<void>;
   fetchMessages: (userId: string) => Promise<void>;
   addMessage: (message: Message) => void;
+  incrementUnread: () => void;
+  resetUnread: () => void;
 }
 
 export const useChatStore = create<ChatState>((set) => ({
   conversations: [],
   currentMessages: [],
+  unreadCount: 0,
 
   fetchConversations: async () => {
     const conversations = await chatService.getConversations();
@@ -26,5 +30,13 @@ export const useChatStore = create<ChatState>((set) => ({
 
   addMessage: (message: Message) => {
     set((state) => ({ currentMessages: [...state.currentMessages, message] }));
+  },
+
+  incrementUnread: () => {
+    set((state) => ({ unreadCount: state.unreadCount + 1 }));
+  },
+
+  resetUnread: () => {
+    set({ unreadCount: 0 });
   },
 }));
