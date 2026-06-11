@@ -1,0 +1,80 @@
+<h2>ChatX 系统架构总览</h2>
+<p class="subtitle">模块化单体 — Python(FastAPI) + React + PostgreSQL + Redis</p>
+
+<div class="mockup">
+  <div class="mockup-header">系统架构图</div>
+  <div class="mockup-body" style="font-family: monospace; font-size: 13px; line-height: 1.6; padding: 24px; background: #1a1a2e; color: #e0e0e0;">
+<pre style="margin:0; white-space: pre;">
+┌─────────────────────────────────────────────────────────────────┐
+│                        客户端 (React SPA)                        │
+│   ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────────────┐  │
+│   │ 登录注册  │ │ 会话列表  │ │  聊天页   │ │  个人资料/群管理  │  │
+│   └──────────┘ └──────────┘ └──────────┘ └──────────────────┘  │
+└───────────────────────┬──────────────┬──────────────────────────┘
+                        │ HTTP/REST    │ WebSocket
+                        ▼              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                    FastAPI 服务 (模块化单体)                      │
+│                                                                   │
+│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐             │
+│  │  Auth 模块   │  │  Chat 模块   │  │  Room 模块   │             │
+│  │ · 注册/登录  │  │ · 私聊消息   │  │ · 创建/加入  │             │
+│  │ · JWT Token │  │ · 消息存储   │  │ · 成员管理   │             │
+│  │ · 用户资料  │  │ · 已读状态   │  │ · 群消息广播 │             │
+│  └─────────────┘  └─────────────┘  └─────────────┘             │
+│                                                                   │
+│  ┌─────────────┐  ┌─────────────────────────────────┐          │
+│  │  Bot 模块    │  │        WebSocket 模块            │          │
+│  │ · @触发识别  │  │ · 连接管理 & 心跳               │          │
+│  │ · 多轮记忆   │  │ · 消息路由（私聊/群聊）         │          │
+│  │ · 第三方API  │  │ · 在线状态广播                   │          │
+│  │ · 流式响应   │  │ · 实时推送                       │          │
+│  └─────────────┘  └─────────────────────────────────┘          │
+│                                                                   │
+└────────────┬───────────────────────────────┬────────────────────┘
+             │                               │
+             ▼                               ▼
+┌─────────────────────┐        ┌─────────────────────────┐
+│    PostgreSQL        │        │         Redis            │
+│ · 用户表             │        │ · 在线状态缓存           │
+│ · 消息表             │        │ · WebSocket 会话映射     │
+│ · 聊天室表           │        │ · Bot 对话上下文缓存     │
+│ · 聊天室成员表       │        │ · Pub/Sub 消息分发       │
+│ · Bot 对话历史表     │        │                          │
+└─────────────────────┘        └─────────────────────────┘
+             │
+             ▼
+┌─────────────────────┐        ┌─────────────────────────┐
+│   文件存储 (本地/S3)  │        │   第三方 AI API          │
+│ · 图片               │        │ · OpenAI / Claude       │
+│ · 语音文件           │        │ · 通义千问 / DeepSeek   │
+└─────────────────────┘        └─────────────────────────┘
+</pre>
+  </div>
+</div>
+
+<div class="section" style="margin-top: 24px;">
+  <h3>模块职责</h3>
+  <table style="width:100%; border-collapse: collapse; font-size: 14px;">
+    <tr style="border-bottom: 1px solid #333;">
+      <td style="padding: 8px; font-weight: bold; width: 120px;">Auth 模块</td>
+      <td style="padding: 8px;">注册、登录、JWT 鉴权、用户资料 CRUD</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #333;">
+      <td style="padding: 8px; font-weight: bold;">Chat 模块</td>
+      <td style="padding: 8px;">一对一消息收发、消息存储与查询、消息状态</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #333;">
+      <td style="padding: 8px; font-weight: bold;">Room 模块</td>
+      <td style="padding: 8px;">聊天室 CRUD、成员管理、群消息广播、角色权限</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #333;">
+      <td style="padding: 8px; font-weight: bold;">Bot 模块</td>
+      <td style="padding: 8px;">AI 消息识别（@触发/私聊）、多轮对话管理、第三方模型调用、流式响应</td>
+    </tr>
+    <tr>
+      <td style="padding: 8px; font-weight: bold;">WebSocket 模块</td>
+      <td style="padding: 8px;">连接生命周期、消息路由、在线状态、实时推送</td>
+    </tr>
+  </table>
+</div>

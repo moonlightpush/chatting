@@ -1,0 +1,80 @@
+<h2>ChatX 系统架构总览（更新版）</h2>
+<p class="subtitle">模块化单体 — 新增 Friend 模块</p>
+
+<div class="mockup">
+  <div class="mockup-header">系统架构图</div>
+  <div class="mockup-body"
+    style="font-family: monospace; font-size: 13px; line-height: 1.6; padding: 24px; background: #1a1a2e; color: #e0e0e0;">
+    <pre style="margin:0; white-space: pre;">
+┌─────────────────────────────────────────────────────────────────┐
+│                        客户端 (React SPA)                        │
+│  ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌─────────────┐  │
+│  │登录注册 │ │好友列表 │ │会话列表 │ │ 聊天页  │ │资料/群管理   │  │
+│  └────────┘ └────────┘ └────────┘ └────────┘ └─────────────┘  │
+└───────────────────────┬──────────────┬──────────────────────────┘
+                        │ HTTP/REST    │ WebSocket
+                        ▼              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                    FastAPI 服务 (模块化单体)                      │
+│                                                                   │
+│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐             │
+│  │  Auth 模块   │  │ Friend 模块  │  │  Chat 模块   │             │
+│  │ · 注册/登录  │  │ · 搜索用户   │  │ · 私聊消息   │             │
+│  │ · JWT Token │  │ · 好友申请   │  │ · 消息存储   │             │
+│  │ · 用户资料  │  │ · 接受/拒绝  │  │ · 消息状态   │             │
+│  └─────────────┘  │ · 好友列表   │  └─────────────┘             │
+│                    └─────────────┘                               │
+│  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────────┐ │
+│  │  Room 模块   │  │  Bot 模块    │  │     WebSocket 模块       │ │
+│  │ · 创建/加入  │  │ · @触发识别  │  │ · 连接管理 & 心跳        │ │
+│  │ · 成员管理  │  │ · 多轮记忆   │  │ · 消息路由              │ │
+│  │ · 群消息广播 │  │ · 第三方API  │  │ · 在线状态广播          │ │
+│  │ · 角色权限  │  │ · 流式响应   │  │ · 好友申请实时通知       │ │
+│  └─────────────┘  └─────────────┘  └─────────────────────────┘ │
+│                                                                   │
+└────────────┬───────────────────────────────┬────────────────────┘
+             │                               │
+             ▼                               ▼
+┌─────────────────────┐        ┌─────────────────────────┐
+│    PostgreSQL        │        │         Redis            │
+│ · users             │        │ · 在线状态               │
+│ · friendships       │        │ · WebSocket 会话映射     │
+│ · friend_requests   │        │ · Bot 对话上下文         │
+│ · messages          │        │ · Pub/Sub 消息分发       │
+│ · rooms             │        │                          │
+│ · room_members      │        │                          │
+│ · bot_conversations │        │                          │
+└─────────────────────┘        └─────────────────────────┘
+</pre>
+  </div>
+</div>
+
+<div class="section" style="margin-top: 24px;">
+  <h3>6 大模块职责</h3>
+  <table style="width:100%; border-collapse: collapse; font-size: 14px;">
+    <tr style="border-bottom: 1px solid #333;">
+      <td style="padding: 8px; font-weight: bold; width: 120px;">Auth</td>
+      <td style="padding: 8px;">注册、登录、JWT 鉴权、用户资料 CRUD</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #333; background: rgba(99, 102, 241, 0.1);">
+      <td style="padding: 8px; font-weight: bold; color: #818cf8;">Friend ✨</td>
+      <td style="padding: 8px;">搜索用户、发送好友申请、接受/拒绝、好友列表管理</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #333;">
+      <td style="padding: 8px; font-weight: bold;">Chat</td>
+      <td style="padding: 8px;">一对一消息收发、消息存储与查询、消息状态</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #333;">
+      <td style="padding: 8px; font-weight: bold;">Room</td>
+      <td style="padding: 8px;">聊天室 CRUD、成员管理、群消息广播、角色权限</td>
+    </tr>
+    <tr style="border-bottom: 1px solid #333;">
+      <td style="padding: 8px; font-weight: bold;">Bot</td>
+      <td style="padding: 8px;">AI 消息识别（@触发/私聊）、多轮对话、第三方模型调用、流式响应</td>
+    </tr>
+    <tr>
+      <td style="padding: 8px; font-weight: bold;">WebSocket</td>
+      <td style="padding: 8px;">连接管理、消息路由、在线状态、好友申请通知、实时推送</td>
+    </tr>
+  </table>
+</div>

@@ -1,0 +1,43 @@
+<h2>ChatX 架构方案选择</h2>
+<p class="subtitle">基于 Python(FastAPI) + React 技术栈，选择最适合的架构模式</p>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>单体架构（推荐）</h3>
+      <p><strong>一个 FastAPI 服务 + 一个 React 前端 + PostgreSQL + Redis</strong></p>
+      <p>所有功能（用户、消息、WebSocket）在同一个 FastAPI 应用中。Redis 做在线状态缓存和 Pub/Sub 消息分发。</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>优势</h4><ul><li>开发部署最简单</li><li>调试方便，无网络延迟</li><li>适合小规模，后续可拆分</li></ul></div>
+        <div class="cons"><h4>劣势</h4><ul><li>单进程并发有上限</li><li>功能耦合度较高</li></ul></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>模块化单体</h3>
+      <p><strong>一个 FastAPI 服务内部按模块分层 + PostgreSQL + Redis</strong></p>
+      <p>代码按领域（auth、chat、room）严格分模块，共享数据库但模块间通过内部接口通信。比纯单体更有组织性，比微服务更简单。</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>优势</h4><ul><li>代码组织清晰，职责分明</li><li>部署仍然简单（一个服务）</li><li>未来拆分微服务时边界已明确</li></ul></div>
+        <div class="cons"><h4>劣势</h4><ul><li>前期需要多花时间设计模块边界</li><li>对小项目可能稍显过度设计</li></ul></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>微服务架构</h3>
+      <p><strong>独立的 Auth 服务 + Chat 服务 + Gateway + 消息队列</strong></p>
+      <p>每个领域独立部署，通过 API Gateway 和消息队列通信。</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>优势</h4><ul><li>高度解耦</li><li>可独立扩展</li></ul></div>
+        <div class="cons"><h4>劣势</h4><ul><li>复杂度高，运维成本大</li><li>小规模完全没必要</li><li>开发周期长</li></ul></div>
+      </div>
+    </div>
+  </div>
+</div>
