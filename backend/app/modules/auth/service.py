@@ -12,10 +12,9 @@ from jose import jwt
 # jwt.encode = 把数据加密成 token 字符串
 # 类比前端：相当于后端版的 jsonwebtoken 库
 
-from passlib.context import CryptContext
-# passlib = 密码加密库
-# CryptContext = 加密上下文，支持多种加密算法
-# 类比前端：类似 bcrypt.js，把明文密码变成不可逆的哈希值
+import bcrypt
+# bcrypt = 密码加密库，把明文密码变成不可逆的哈希值
+# 类比前端：类似 bcrypt.js
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,18 +22,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.models.user import User
 
-# 创建密码加密器，使用 bcrypt 算法（目前最安全的密码哈希算法之一）
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# 密码加密相关函数
 
 
 def hash_password(password: str) -> str:
     """把明文密码加密成哈希值（不可逆，"123456" → "$2b$12$xxxxx..."）"""
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    """验证明文密码是否和哈希值匹配（登录时用）"""
-    return pwd_context.verify(plain, hashed)
+    """验证密码是否正确"""
+    return bcrypt.checkpw(plain.encode(), hashed.encode())
+
 
 
 def create_access_token(user_id: str) -> str:
