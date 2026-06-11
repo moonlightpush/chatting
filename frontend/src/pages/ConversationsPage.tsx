@@ -46,6 +46,7 @@ export default function ConversationsPage() {
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
           <h1 className="font-display text-xl font-bold text-surface-900">ChatX</h1>
           <nav className="flex items-center gap-1">
+            <Link to="/bot" className="btn-ghost text-sm text-violet-600">AI</Link>
             <Link to="/friends" className="btn-ghost text-sm">好友</Link>
             <Link to="/profile" className="btn-ghost text-sm">我的</Link>
             <button onClick={logout} className="btn-ghost text-sm text-surface-300 hover:text-red-500">登出</button>
