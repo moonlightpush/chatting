@@ -88,7 +88,25 @@ export default function ChatPage() {
 
       {/* Input */}
       <div className="shrink-0 bg-white border-t border-surface-100">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex gap-3">
+        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-2">
+          {/* Image button */}
+          <button
+            title="发送图片"
+            className="btn-ghost p-2 text-surface-300 hover:text-brand-500"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+            </svg>
+          </button>
+          {/* Voice button */}
+          <button
+            title="发送语音"
+            className="btn-ghost p-2 text-surface-300 hover:text-brand-500"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+            </svg>
+          </button>
           <input
             type="text"
             value={input}
