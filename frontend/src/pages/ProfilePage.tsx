@@ -8,11 +8,9 @@ export default function ProfilePage() {
   const [nickname, setNickname] = useState("");
   const [signature, setSignature] = useState("");
   const [saved, setSaved] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    fetchUser();
-  }, []);
-
+  useEffect(() => { fetchUser(); }, []);
   useEffect(() => {
     if (user) {
       setNickname(user.nickname);
@@ -21,57 +19,78 @@ export default function ProfilePage() {
   }, [user]);
 
   const handleSave = async () => {
+    setLoading(true);
     await updateProfile({ nickname, signature });
     await fetchUser();
+    setLoading(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow-sm px-4 py-3 flex items-center gap-3">
-        <Link to="/" className="text-blue-600 text-sm">&larr; 返回</Link>
-        <span className="font-medium">个人资料</span>
+    <div className="min-h-screen bg-surface-50">
+      <header className="sticky top-0 z-10 bg-white/80 backdrop-blur-lg border-b border-surface-100">
+        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
+          <Link to="/" className="btn-ghost text-sm p-2 -ml-2">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+          </Link>
+          <span className="font-display font-semibold">个人资料</span>
+        </div>
       </header>
 
-      <div className="max-w-sm mx-auto p-6 mt-4 bg-white rounded-xl shadow-sm space-y-4">
-        <div className="flex justify-center">
-          <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 text-2xl font-bold">
-            {user?.nickname?.[0] || "?"}
+      <div className="max-w-md mx-auto p-6 animate-fade-in">
+        <div className="card p-8">
+          {/* Avatar */}
+          <div className="flex justify-center mb-6">
+            <div className="avatar w-24 h-24 bg-brand-100 text-brand-600 text-3xl shadow-glow">
+              {user?.nickname?.[0] || "?"}
+            </div>
           </div>
-        </div>
 
-        <div>
-          <label className="text-sm text-gray-500">昵称</label>
-          <input
-            type="text"
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
-            className="w-full mt-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </div>
+          <div className="space-y-5">
+            <div>
+              <label className="block text-xs font-medium text-surface-700 mb-1.5">昵称</label>
+              <input
+                type="text"
+                value={nickname}
+                onChange={(e) => setNickname(e.target.value)}
+                className="input-field"
+              />
+            </div>
 
-        <div>
-          <label className="text-sm text-gray-500">个性签名</label>
-          <input
-            type="text"
-            value={signature}
-            onChange={(e) => setSignature(e.target.value)}
-            className="w-full mt-1 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            maxLength={100}
-          />
-        </div>
+            <div>
+              <label className="block text-xs font-medium text-surface-700 mb-1.5">个性签名</label>
+              <input
+                type="text"
+                value={signature}
+                onChange={(e) => setSignature(e.target.value)}
+                className="input-field"
+                placeholder="说点什么..."
+                maxLength={100}
+              />
+            </div>
 
-        <button
-          onClick={handleSave}
-          className="w-full py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
-        >
-          {saved ? "已保存 ✓" : "保存"}
-        </button>
+            <button
+              onClick={handleSave}
+              disabled={loading}
+              className="w-full btn-primary py-3 disabled:opacity-50"
+            >
+              {saved ? "已保存 ✓" : loading ? "保存中..." : "保存修改"}
+            </button>
+          </div>
 
-        <div className="text-xs text-gray-400 text-center">
-          <p>邮箱: {user?.email || "未设置"}</p>
-          <p>ID: {user?.id}</p>
+          <div className="mt-8 pt-6 border-t border-surface-100 space-y-2">
+            <div className="flex justify-between text-sm">
+              <span className="text-surface-300">邮箱</span>
+              <span className="text-surface-700">{user?.email || "未设置"}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-surface-300">ID</span>
+              <span className="text-surface-700 font-mono text-xs">{user?.id?.slice(0, 8)}...</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>

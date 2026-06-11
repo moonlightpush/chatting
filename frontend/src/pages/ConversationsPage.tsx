@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuthStore } from "../stores/authStore";
 import { useChatStore } from "../stores/chatStore";
 import { useWsStore } from "../stores/wsStore";
-import { getUserRooms } from "../services/rooms";
+import { getUserRooms, createRoom } from "../services/rooms";
 import type { Room } from "../types";
 
 export default function ConversationsPage() {
@@ -11,6 +11,9 @@ export default function ConversationsPage() {
   const { conversations, fetchConversations } = useChatStore();
   const { connect, setOnMessage } = useWsStore();
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [showCreateRoom, setShowCreateRoom] = useState(false);
+  const [newRoomName, setNewRoomName] = useState("");
+  const [newRoomDesc, setNewRoomDesc] = useState("");
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -22,85 +25,147 @@ export default function ConversationsPage() {
 
   useEffect(() => {
     setOnMessage((data) => {
-      if (data.type === "new_message") {
-        fetchConversations();
-      }
+      if (data.type === "new_message") fetchConversations();
     });
   }, []);
 
+  const handleCreateRoom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newRoomName.trim()) return;
+    const room = await createRoom(newRoomName, newRoomDesc || undefined);
+    setShowCreateRoom(false);
+    setNewRoomName("");
+    setNewRoomDesc("");
+    navigate(`/room/${room.id}`);
+  };
+
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-surface-50">
       {/* Header */}
-      <header className="bg-white shadow-sm px-4 py-3 flex items-center justify-between">
-        <h1 className="text-lg font-bold">ChatX</h1>
-        <div className="flex gap-3">
-          <Link to="/friends" className="text-sm text-blue-600 hover:underline">好友</Link>
-          <Link to="/profile" className="text-sm text-blue-600 hover:underline">我的</Link>
-          <button onClick={logout} className="text-sm text-gray-500 hover:underline">登出</button>
+      <header className="sticky top-0 z-10 bg-white/80 backdrop-blur-lg border-b border-surface-100">
+        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
+          <h1 className="font-display text-xl font-bold text-surface-900">ChatX</h1>
+          <nav className="flex items-center gap-1">
+            <Link to="/friends" className="btn-ghost text-sm">好友</Link>
+            <Link to="/profile" className="btn-ghost text-sm">我的</Link>
+            <button onClick={logout} className="btn-ghost text-sm text-surface-300 hover:text-red-500">登出</button>
+          </nav>
         </div>
       </header>
 
-      <div className="max-w-lg mx-auto p-4">
-        {/* Private chats */}
-        <h2 className="text-sm font-semibold text-gray-500 mb-2">私聊</h2>
-        {conversations.length === 0 && (
-          <p className="text-gray-400 text-sm mb-4">暂无会话，去添加好友开始聊天吧</p>
-        )}
-        <div className="space-y-1 mb-6">
-          {conversations.map((conv) => (
-            <div
-              key={conv.user_id}
-              onClick={() => navigate(`/chat/${conv.user_id}`)}
-              className="flex items-center gap-3 p-3 bg-white rounded-lg cursor-pointer hover:bg-gray-100"
-            >
-              <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 font-bold">
-                {conv.nickname[0]}
+      <div className="max-w-2xl mx-auto p-4 space-y-6 animate-fade-in">
+        {/* Private conversations */}
+        <section>
+          <h2 className="text-xs font-semibold text-surface-300 uppercase tracking-wider mb-3 px-1">私聊</h2>
+          {conversations.length === 0 ? (
+            <div className="card p-8 text-center">
+              <div className="w-12 h-12 mx-auto rounded-full bg-brand-50 flex items-center justify-center mb-3">
+                <svg className="w-6 h-6 text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                </svg>
               </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex justify-between">
-                  <span className="font-medium text-sm">{conv.nickname}</span>
-                  <span className="text-xs text-gray-400">
-                    {conv.last_message_at ? new Date(conv.last_message_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}
-                  </span>
-                </div>
-                <p className="text-xs text-gray-500 truncate">{conv.last_message || ""}</p>
-              </div>
+              <p className="text-sm text-surface-300">暂无会话</p>
+              <p className="text-xs text-surface-300/60 mt-1">去好友列表发起聊天吧</p>
             </div>
-          ))}
-        </div>
+          ) : (
+            <div className="space-y-1">
+              {conversations.map((conv) => (
+                <div
+                  key={conv.user_id}
+                  onClick={() => navigate(`/chat/${conv.user_id}`)}
+                  className="flex items-center gap-3 p-3 rounded-xl cursor-pointer hover:bg-white hover:shadow-card transition-all duration-200 group"
+                >
+                  <div className="relative">
+                    <div className="avatar w-11 h-11 bg-brand-100 text-brand-600 text-sm">
+                      {conv.nickname[0]}
+                    </div>
+                    <div className={`absolute -bottom-0.5 -right-0.5 ${conv.status === "online" ? "badge-online" : "badge-offline"}`} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex justify-between items-baseline">
+                      <span className="font-medium text-sm text-surface-800 group-hover:text-surface-900">{conv.nickname}</span>
+                      <span className="text-[11px] text-surface-300">
+                        {conv.last_message_at ? new Date(conv.last_message_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}
+                      </span>
+                    </div>
+                    <p className="text-xs text-surface-300 truncate mt-0.5">{conv.last_message || ""}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* Rooms */}
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="text-sm font-semibold text-gray-500">群聊</h2>
-          <button
-            onClick={() => {
-              const name = prompt("输入群名称");
-              if (name) {
-                import("../services/rooms").then(({ createRoom }) =>
-                  createRoom(name).then((room) => navigate(`/room/${room.id}`))
-                );
-              }
-            }}
-            className="text-xs text-blue-600 hover:underline"
-          >
-            + 创建
-          </button>
-        </div>
-        {rooms.length === 0 && <p className="text-gray-400 text-sm">暂无群聊</p>}
-        <div className="space-y-1">
-          {rooms.map((room) => (
-            <div
-              key={room.id}
-              onClick={() => navigate(`/room/${room.id}`)}
-              className="flex items-center gap-3 p-3 bg-white rounded-lg cursor-pointer hover:bg-gray-100"
-            >
-              <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center text-green-600 font-bold">
-                {room.name[0]}
-              </div>
-              <span className="font-medium text-sm">{room.name}</span>
+        <section>
+          <div className="flex items-center justify-between mb-3 px-1">
+            <h2 className="text-xs font-semibold text-surface-300 uppercase tracking-wider">群聊</h2>
+            <button onClick={() => setShowCreateRoom(true)} className="text-xs text-brand-600 font-medium hover:text-brand-500 transition-colors">
+              + 创建群聊
+            </button>
+          </div>
+
+          {rooms.length === 0 && !showCreateRoom && (
+            <div className="card p-8 text-center">
+              <p className="text-sm text-surface-300">暂无群聊</p>
+              <button onClick={() => setShowCreateRoom(true)} className="mt-3 btn-primary text-sm px-4 py-2">
+                创建第一个群聊
+              </button>
             </div>
-          ))}
-        </div>
+          )}
+
+          {/* Create room modal */}
+          {showCreateRoom && (
+            <div className="card p-5 mb-4 animate-scale-in border-brand-100">
+              <h3 className="font-display font-semibold text-sm mb-4">创建群聊</h3>
+              <form onSubmit={handleCreateRoom} className="space-y-3">
+                <input
+                  type="text"
+                  value={newRoomName}
+                  onChange={(e) => setNewRoomName(e.target.value)}
+                  className="input-field text-sm"
+                  placeholder="群名称（必填）"
+                  required
+                  autoFocus
+                />
+                <input
+                  type="text"
+                  value={newRoomDesc}
+                  onChange={(e) => setNewRoomDesc(e.target.value)}
+                  className="input-field text-sm"
+                  placeholder="群简介（可选）"
+                />
+                <div className="flex gap-2 pt-1">
+                  <button type="submit" className="btn-primary text-sm px-4 py-2">创建</button>
+                  <button type="button" onClick={() => setShowCreateRoom(false)} className="btn-secondary text-sm px-4 py-2">取消</button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          <div className="space-y-1">
+            {rooms.map((room) => (
+              <div
+                key={room.id}
+                onClick={() => navigate(`/room/${room.id}`)}
+                className="flex items-center gap-3 p-3 rounded-xl cursor-pointer hover:bg-white hover:shadow-card transition-all duration-200 group"
+              >
+                <div className="avatar w-11 h-11 bg-emerald-50 text-emerald-600 text-sm">
+                  {room.name[0]}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <span className="font-medium text-sm text-surface-800 group-hover:text-surface-900">{room.name}</span>
+                  {room.description && (
+                    <p className="text-xs text-surface-300 truncate mt-0.5">{room.description}</p>
+                  )}
+                </div>
+                <svg className="w-4 h-4 text-surface-300 opacity-0 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );
